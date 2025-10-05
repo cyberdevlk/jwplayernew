@@ -20,18 +20,48 @@ export default function Player() {
   const videoUrl: string = ((isDownloadMode ? downloadParams : params) as unknown as string) || '';
 
   useEffect(() => {
-    // Load JW Player script
+    // Load JW Player script with fallback CDN URLs
     const loadJWPlayer = () => {
       if (window.jwplayer) {
         initPlayer();
         return;
       }
 
-      const script = document.createElement('script');
-      script.src = 'https://cdn.jwplayer.com/libraries/jwplayer-8.min.js';
-      script.onload = () => initPlayer();
-      script.onerror = () => setError('Failed to load JW Player');
-      document.head.appendChild(script);
+      const cdnUrls = [
+        'https://cdn.jwplayer.com/libraries/jwplayer-8.min.js',
+        'https://ssl.p.jwpcdn.com/player/v/8.31.1/jwplayer.js',
+        'https://content.jwplatform.com/libraries/KB5zFt7A.js'
+      ];
+
+      let attemptIndex = 0;
+
+      const tryLoadScript = () => {
+        if (attemptIndex >= cdnUrls.length) {
+          setError('Failed to load JW Player from all available sources. This may be due to network restrictions, ad blockers, or browser security settings. Please check your network connection and browser extensions.');
+          return;
+        }
+
+        const script = document.createElement('script');
+        script.src = cdnUrls[attemptIndex];
+        
+        script.onload = () => {
+          console.log(`Successfully loaded JW Player from: ${cdnUrls[attemptIndex]}`);
+          initPlayer();
+        };
+        
+        script.onerror = () => {
+          console.warn(`Failed to load JW Player from: ${cdnUrls[attemptIndex]}`);
+          attemptIndex++;
+          // Remove the failed script
+          script.remove();
+          // Try next CDN
+          tryLoadScript();
+        };
+        
+        document.head.appendChild(script);
+      };
+
+      tryLoadScript();
 
       // Load CSS
       const link = document.createElement('link');
@@ -194,25 +224,41 @@ export default function Player() {
   const handleRetry = () => {
     setError(null);
     setIsLoading(true);
+    
+    // Clean up existing player instance
     if (playerInstanceRef.current) {
       try {
         playerInstanceRef.current.remove();
+        playerInstanceRef.current = null;
       } catch (e) {
         console.error('Error removing player for retry:', e);
       }
     }
-    initPlayer();
+    
+    // Remove all JW Player scripts and try to reload
+    const scripts = document.querySelectorAll('script[src*="jwplayer"], script[src*="jwpcdn"], script[src*="jwplatform"]');
+    scripts.forEach(script => script.remove());
+    
+    // Clear window.jwplayer to force fresh load
+    if (window.jwplayer) {
+      delete (window as any).jwplayer;
+    }
+    
+    // Trigger reload by updating the effect dependency
+    // This will run the loadJWPlayer function again
+    window.location.reload();
   };
 
   if (error) {
     return (
-      <div className="error-overlay active">
-        <AlertCircle className="text-6xl mb-4 text-primary" />
-        <h2 className="text-2xl font-bold mb-2">Playback Error</h2>
-        <p className="text-muted-foreground text-center max-w-md px-4">{error}</p>
+      <div className="error-overlay active" data-testid="error-overlay">
+        <AlertCircle className="text-6xl mb-4 text-primary" data-testid="icon-error" />
+        <h2 className="text-2xl font-bold mb-2" data-testid="text-error-title">Playback Error</h2>
+        <p className="text-muted-foreground text-center max-w-md px-4" data-testid="text-error-message">{error}</p>
         <button 
           onClick={handleRetry}
           className="mt-6 px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-accent transition-colors flex items-center gap-2"
+          data-testid="button-retry"
         >
           <RotateCcw className="w-4 h-4" />
           Retry
