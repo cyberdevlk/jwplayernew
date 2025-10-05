@@ -1,0 +1,9 @@
+/* JW Player 8 CSS - This file will be loaded from CDN */
+/* This placeholder file can be used for local development if needed */
+/* In production, the CSS will be loaded from: https://cdn.jwplayer.com/libraries/jwplayer-8.min.css */
+
+/* Placeholder styles for development */
+.jwplayer {
+  background: #000;
+  position: relative;
+}
