@@ -17,7 +17,10 @@ export default function Player() {
   const playerInstanceRef = useRef<any>(null);
 
   const isDownloadMode = downloadParams !== null;
-  const videoUrl: string = ((isDownloadMode ? downloadParams : params) as unknown as string) || '';
+  const routeParams = isDownloadMode ? downloadParams : params;
+  const videoUrl: string = (routeParams && typeof routeParams === 'object' && '*' in routeParams) 
+    ? (routeParams['*'] as string) 
+    : '';
 
   useEffect(() => {
     // Load JW Player script with fallback CDN URLs
